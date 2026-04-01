@@ -1,6 +1,15 @@
+import os
+from dotenv import load_dotenv
+from google import genai
+
 from app import crud, schemas
 
-def process_email(db, email: schemas.EmailCreate):
+load_dotenv()
+
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+
+
+def fallback_logic(email: schemas.EmailCreate):
     text = (email.subject + " " + email.body).lower()
 
     category = "General Inquiry"
@@ -31,7 +40,6 @@ def process_email(db, email: schemas.EmailCreate):
 
     status = "Triaged"
 
-    # -------- RULE ENGINE --------
     if "refund" in text or "charged" in text or "billing" in text:
         category = "Billing"
         priority = "High"
@@ -40,49 +48,14 @@ def process_email(db, email: schemas.EmailCreate):
         escalation = "Yes"
         sla = "4h"
         kb_context = "Refunds are available for duplicate charges. Ask for billing date and transaction ID."
-        ai_reply = (
-            "Hi,\n\n"
-            "Thank you for contacting us. I'm sorry to hear you were charged twice.\n\n"
-            "We can help review your billing issue and refund eligibility. "
-            "Please share your billing date and transaction ID so we can assist further.\n\n"
-            "Best regards,\nSupport Team"
-        )
-        suggested_replies = (
-            "1. Please share your transaction ID.\n"
-            "2. Kindly send the billing date and invoice screenshot.\n"
-            "3. We can review your duplicate charge and refund eligibility."
-        )
-        suggested_actions = (
-            "1. Verify billing history.\n"
-            "2. Check duplicate charge logs.\n"
-            "3. Confirm refund eligibility.\n"
-            "4. Escalate to billing if needed."
-        )
 
     elif "login" in text or "password" in text:
         category = "Account Access"
         priority = "Medium"
-        sentiment = "Neutral"
         confidence = 88
         escalation = "No"
         sla = "8h"
         kb_context = "Users can reset passwords using the Forgot Password option."
-        ai_reply = (
-            "Hi,\n\n"
-            "Thanks for reaching out. If you're having trouble logging in, "
-            "please try using the 'Forgot Password' option.\n\n"
-            "Best regards,\nSupport Team"
-        )
-        suggested_replies = (
-            "1. Please try the Forgot Password option.\n"
-            "2. Clear browser cache and retry login.\n"
-            "3. If the issue continues, share a screenshot."
-        )
-        suggested_actions = (
-            "1. Ask user to reset password.\n"
-            "2. Verify account status.\n"
-            "3. Check login service health."
-        )
 
     elif "bug" in text or "error" in text or "issue" in text:
         category = "Technical Support"
@@ -92,22 +65,6 @@ def process_email(db, email: schemas.EmailCreate):
         escalation = "Yes"
         sla = "12h"
         kb_context = "Technical issues should be logged and investigated by the engineering team."
-        ai_reply = (
-            "Hi,\n\n"
-            "Thank you for reporting this issue. We understand how frustrating this can be.\n\n"
-            "Our team will investigate the problem and get back to you shortly.\n\n"
-            "Best regards,\nSupport Team"
-        )
-        suggested_replies = (
-            "1. Please share the exact error message.\n"
-            "2. Kindly provide steps to reproduce the issue.\n"
-            "3. Attach a screenshot if possible."
-        )
-        suggested_actions = (
-            "1. Capture logs.\n"
-            "2. Reproduce issue.\n"
-            "3. Assign to engineering if required."
-        )
 
     timeline = (
         "1. Email Received\n"
@@ -122,7 +79,7 @@ def process_email(db, email: schemas.EmailCreate):
         "10. Marked Triaged"
     )
 
-    email_data = {
+    return {
         "sender": email.sender,
         "subject": email.subject,
         "body": email.body,
@@ -140,4 +97,32 @@ def process_email(db, email: schemas.EmailCreate):
         "timeline": timeline
     }
 
-    return crud.create_email(db, email_data)
+
+def process_email(db, email: schemas.EmailCreate):
+    try:
+        prompt = f"""
+You are a professional customer support agent.
+
+Read this customer email and write a professional helpful support reply.
+
+Customer Email:
+Subject: {email.subject}
+Body: {email.body}
+"""
+
+        response = client.models.generate_content(
+            model="gemini-1.5-flash",
+            contents=prompt
+        )
+
+        ai_reply = response.text
+
+        data = fallback_logic(email)
+        data["ai_reply"] = ai_reply
+        data["timeline"] += "\n11. AI Reply Generated using Gemini"
+
+    except Exception as e:
+        data = fallback_logic(email)
+        data["timeline"] += f"\n11. Gemini fallback used ({str(e)[:80]})"
+
+    return crud.create_email(db, data)
