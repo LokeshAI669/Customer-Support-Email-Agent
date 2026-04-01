@@ -43,8 +43,8 @@ def test_email_page():
     </head>
     <body>
         <div class="card">
-            <h1>Customer Support Email Agent</h1>
-            <p>Submit a mock customer email to test the agent.</p>
+            <h1>SupportPilot - Customer Support Email Agent</h1>
+            <p>Submit a mock customer email to test the support triage system.</p>
             <form method="post" action="/ui/test-email">
                 <label>Sender Email</label>
                 <input type="email" name="sender" placeholder="john@example.com" required>
@@ -77,6 +77,7 @@ def submit_test_email(
         result = process_email(db, email_data)
 
         suggested_html = "<br>".join(result.suggested_replies.split("\n"))
+        actions_html = "<br>".join(result.suggested_actions.split("\n"))
         timeline_html = "<br>".join(result.timeline.split("\n"))
 
         html = f"""
@@ -92,7 +93,9 @@ def submit_test_email(
                 .high {{ background:#fee2e2; color:#b91c1c; }}
                 .medium {{ background:#fef3c7; color:#92400e; }}
                 .low {{ background:#dcfce7; color:#166534; }}
-                .responded {{ background:#dcfce7; color:#166534; }}
+                .triaged {{ background:#dbeafe; color:#1d4ed8; }}
+                .yes {{ background:#fee2e2; color:#b91c1c; }}
+                .no {{ background:#dcfce7; color:#166534; }}
                 pre {{ white-space:pre-wrap; }}
                 a {{ text-decoration:none; color:#2563eb; }}
             </style>
@@ -112,8 +115,10 @@ def submit_test_email(
                         <p><strong>Category:</strong> {result.category}</p>
                         <p><strong>Priority:</strong> <span class="badge {result.priority.lower()}">{result.priority}</span></p>
                         <p><strong>Sentiment:</strong> {result.sentiment}</p>
-                        <p><strong>Status:</strong> <span class="badge responded">{result.status}</span></p>
+                        <p><strong>Status:</strong> <span class="badge triaged">{result.status}</span></p>
                         <p><strong>Confidence:</strong> {result.confidence}%</p>
+                        <p><strong>SLA:</strong> {result.sla}</p>
+                        <p><strong>Escalation:</strong> <span class="badge {result.escalation.lower()}">{result.escalation}</span></p>
                     </div>
 
                     <div class="card" style="margin-bottom:24px;">
@@ -124,6 +129,11 @@ def submit_test_email(
                     <div class="card" style="margin-bottom:24px;">
                         <h2>Suggested Replies</h2>
                         <p>{suggested_html}</p>
+                    </div>
+
+                    <div class="card" style="margin-bottom:24px;">
+                        <h2>Suggested Actions</h2>
+                        <p>{actions_html}</p>
                     </div>
 
                     <div class="card" style="margin-bottom:24px;">
@@ -178,19 +188,20 @@ def inbox_page(
         filtered.append(email)
 
     total = len(emails)
-    pending = len([e for e in emails if e.status == "Pending"])
-    responded = len([e for e in emails if e.status == "Responded"])
-    failed = len([e for e in emails if e.status == "Failed"])
+    new_count = len([e for e in emails if e.status == "New"])
+    triaged = len([e for e in emails if e.status == "Triaged"])
+    escalated = len([e for e in emails if e.escalation == "Yes"])
 
     rows = ""
     for email in filtered:
-        badge_class = "responded"
         if email.priority == "High":
             priority_class = "high"
         elif email.priority == "Medium":
             priority_class = "medium"
         else:
             priority_class = "low"
+
+        esc_class = "yes" if email.escalation == "Yes" else "no"
 
         rows += f"""
         <tr onclick="window.location='/ui/email/{email.id}'" style="cursor:pointer;">
@@ -199,8 +210,10 @@ def inbox_page(
             <td>{email.subject}</td>
             <td>{email.category}</td>
             <td><span class="badge {priority_class}">{email.priority}</span></td>
-            <td><span class="badge {badge_class}">{email.status}</span></td>
+            <td><span class="badge triaged">{email.status}</span></td>
             <td>{email.confidence}%</td>
+            <td>{email.sla}</td>
+            <td><span class="badge {esc_class}">{email.escalation}</span></td>
             <td>{email.created_at.strftime('%Y-%m-%d %H:%M')}</td>
         </tr>
         """
@@ -212,7 +225,7 @@ def inbox_page(
         <title>Inbox</title>
         <style>
             body {{ font-family: Arial, sans-serif; background:#f5f7fb; padding:40px; }}
-            .card {{ max-width:1300px; margin:auto; background:white; padding:24px; border-radius:16px; box-shadow:0 8px 24px rgba(0,0,0,.08); }}
+            .card {{ max-width:1350px; margin:auto; background:white; padding:24px; border-radius:16px; box-shadow:0 8px 24px rgba(0,0,0,.08); }}
             .stats {{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }}
             .stat {{ padding:18px; border-radius:14px; color:#111; font-weight:bold; }}
             .blue {{ background:#dbeafe; }}
@@ -228,29 +241,30 @@ def inbox_page(
             .high {{ background:#fee2e2; color:#b91c1c; }}
             .medium {{ background:#fef3c7; color:#92400e; }}
             .low {{ background:#dcfce7; color:#166534; }}
-            .responded {{ background:#dcfce7; color:#166534; }}
+            .triaged {{ background:#dbeafe; color:#1d4ed8; }}
+            .yes {{ background:#fee2e2; color:#b91c1c; }}
+            .no {{ background:#dcfce7; color:#166534; }}
             a {{ text-decoration:none; color:#2563eb; }}
         </style>
     </head>
     <body>
         <div class="card">
-            <h1>Inbox Dashboard</h1>
+            <h1>SupportPilot Inbox Dashboard</h1>
             <p><a href="/ui/test-email">← Back to Test Email</a> | <a href="/ui/export-csv">Export CSV</a></p>
 
             <div class="stats">
-                <div class="stat blue">Total<br><h2>{total}</h2></div>
-                <div class="stat yellow">Pending<br><h2>{pending}</h2></div>
-                <div class="stat green">Responded<br><h2>{responded}</h2></div>
-                <div class="stat red">Failed<br><h2>{failed}</h2></div>
+                <div class="stat blue">Total Tickets<br><h2>{total}</h2></div>
+                <div class="stat yellow">New<br><h2>{new_count}</h2></div>
+                <div class="stat green">Triaged<br><h2>{triaged}</h2></div>
+                <div class="stat red">Escalated<br><h2>{escalated}</h2></div>
             </div>
 
             <form method="get" action="/ui/inbox">
                 <input type="text" name="q" placeholder="Search by sender or subject..." value="{q}">
                 <select name="status">
                     <option value="">All Status</option>
-                    <option value="Responded" {"selected" if status=="Responded" else ""}>Responded</option>
-                    <option value="Pending" {"selected" if status=="Pending" else ""}>Pending</option>
-                    <option value="Failed" {"selected" if status=="Failed" else ""}>Failed</option>
+                    <option value="New" {"selected" if status=="New" else ""}>New</option>
+                    <option value="Triaged" {"selected" if status=="Triaged" else ""}>Triaged</option>
                 </select>
 
                 <select name="category">
@@ -274,11 +288,11 @@ def inbox_page(
             <table>
                 <thead>
                     <tr>
-                        <th>ID</th><th>From</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Confidence</th><th>Received</th>
+                        <th>ID</th><th>From</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Confidence</th><th>SLA</th><th>Escalation</th><th>Received</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {rows if rows else "<tr><td colspan='8'>No emails found</td></tr>"}
+                    {rows if rows else "<tr><td colspan='10'>No emails found</td></tr>"}
                 </tbody>
             </table>
         </div>
@@ -297,6 +311,7 @@ def email_detail_page(email_id: int, db: Session = Depends(get_db)):
         return HTMLResponse("<h1>Email not found</h1>", status_code=404)
 
     suggested_html = "<br>".join(email.suggested_replies.split("\n"))
+    actions_html = "<br>".join(email.suggested_actions.split("\n"))
     timeline_html = "<br>".join(email.timeline.split("\n"))
 
     html = f"""
@@ -312,7 +327,9 @@ def email_detail_page(email_id: int, db: Session = Depends(get_db)):
             .high {{ background:#fee2e2; color:#b91c1c; }}
             .medium {{ background:#fef3c7; color:#92400e; }}
             .low {{ background:#dcfce7; color:#166534; }}
-            .responded {{ background:#dcfce7; color:#166534; }}
+            .triaged {{ background:#dbeafe; color:#1d4ed8; }}
+            .yes {{ background:#fee2e2; color:#b91c1c; }}
+            .no {{ background:#dcfce7; color:#166534; }}
             pre {{ white-space:pre-wrap; }}
             a {{ text-decoration:none; color:#2563eb; }}
         </style>
@@ -332,8 +349,10 @@ def email_detail_page(email_id: int, db: Session = Depends(get_db)):
                     <p><strong>Category:</strong> {email.category}</p>
                     <p><strong>Priority:</strong> <span class="badge {email.priority.lower()}">{email.priority}</span></p>
                     <p><strong>Sentiment:</strong> {email.sentiment}</p>
-                    <p><strong>Status:</strong> <span class="badge responded">{email.status}</span></p>
+                    <p><strong>Status:</strong> <span class="badge triaged">{email.status}</span></p>
                     <p><strong>Confidence:</strong> {email.confidence}%</p>
+                    <p><strong>SLA:</strong> {email.sla}</p>
+                    <p><strong>Escalation:</strong> <span class="badge {email.escalation.lower()}">{email.escalation}</span></p>
                 </div>
 
                 <div class="card" style="margin-bottom:24px;">
@@ -344,6 +363,11 @@ def email_detail_page(email_id: int, db: Session = Depends(get_db)):
                 <div class="card" style="margin-bottom:24px;">
                     <h2>Suggested Replies</h2>
                     <p>{suggested_html}</p>
+                </div>
+
+                <div class="card" style="margin-bottom:24px;">
+                    <h2>Suggested Actions</h2>
+                    <p>{actions_html}</p>
                 </div>
 
                 <div class="card" style="margin-bottom:24px;">
@@ -374,7 +398,10 @@ def export_csv(db: Session = Depends(get_db)):
 
     output = StringIO()
     writer = csv.writer(output)
-    writer.writerow(["ID", "Sender", "Subject", "Category", "Priority", "Sentiment", "Status", "Confidence", "Created At"])
+    writer.writerow([
+        "ID", "Sender", "Subject", "Category", "Priority", "Sentiment",
+        "Status", "Confidence", "Escalation", "SLA", "Created At"
+    ])
 
     for email in emails:
         writer.writerow([
@@ -386,6 +413,8 @@ def export_csv(db: Session = Depends(get_db)):
             email.sentiment,
             email.status,
             email.confidence,
+            email.escalation,
+            email.sla,
             email.created_at
         ])
 

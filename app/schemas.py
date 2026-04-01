@@ -16,8 +16,11 @@ class EmailResponse(BaseModel):
     sentiment: str
     status: str
     confidence: int
+    escalation: str
+    sla: str
     ai_reply: str
     suggested_replies: str
+    suggested_actions: str
     kb_context: str
     timeline: str
     created_at: datetime
