@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Email</title>
+</head>
+<body>
+    <h1>Customer Support Email Agent</h1>
+    <h2>Test Email Submission</h2>
+
+    <form method="post" action="/ui/test-email">
+        <label>Sender Email:</label><br>
+        <input type="email" name="sender" placeholder="john@example.com" required><br><br>
+
+        <label>Subject:</label><br>
+        <input type="text" name="subject" placeholder="Refund Request" required><br><br>
+
+        <label>Email Body:</label><br>
+        <textarea name="body" rows="6" cols="50" placeholder="Write your message..." required></textarea><br><br>
+
+        <button type="submit">Submit Test Email</button>
+    </form>
+</body>
+</html>

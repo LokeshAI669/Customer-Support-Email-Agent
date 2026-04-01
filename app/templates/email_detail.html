@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card p-4 shadow-sm">
+            <h3 class="fw-bold">Customer Email</h3>
+            <p><strong>From:</strong> {{ email.sender }}</p>
+            <p><strong>Subject:</strong> {{ email.subject }}</p>
+            <p><strong>Body:</strong><br>{{ email.body }}</p>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card p-4 shadow-sm mb-4">
+            <h3 class="fw-bold">AI Analysis</h3>
+            <p><strong>Category:</strong> {{ email.category }}</p>
+            <p><strong>Priority:</strong> {{ email.priority }}</p>
+            <p><strong>Sentiment:</strong> {{ email.sentiment }}</p>
+            <p><strong>Status:</strong> {{ email.status }}</p>
+        </div>
+
+        <div class="card p-4 shadow-sm mb-4">
+            <h3 class="fw-bold">Knowledge Base Context</h3>
+            <pre style="white-space: pre-wrap;">{{ email.kb_context }}</pre>
+        </div>
+
+        <div class="card p-4 shadow-sm">
+            <h3 class="fw-bold">AI Reply Draft</h3>
+            <pre style="white-space: pre-wrap;">{{ email.ai_reply }}</pre>
+        </div>
+    </div>
+</div>
+{% endblock %}

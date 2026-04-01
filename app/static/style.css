@@ -1,0 +1,17 @@
+body {
+    background-color: #f8f9fb;
+    font-family: Arial, sans-serif;
+}
+
+.card {
+    border-radius: 16px;
+    border: none;
+}
+
+.navbar {
+    border-bottom: 1px solid #eee;
+}
+
+pre {
+    font-family: inherit;
+}

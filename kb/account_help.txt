@@ -1,0 +1,1 @@
+If a customer cannot access their account, ask them to reset their password first. If the issue persists, verify their registered email and last successful login.

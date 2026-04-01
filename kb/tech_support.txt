@@ -1,0 +1,1 @@
+For technical issues, ask the customer for browser, device, screenshot, and exact steps to reproduce the issue.
