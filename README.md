@@ -6,7 +6,7 @@ This project simulates how customer support teams can automate incoming email ha
 
 ---
 
-## 🚀 Features
+##  Features
 
 - Submit mock customer support emails
 - Automatic email classification
@@ -31,7 +31,7 @@ This project simulates how customer support teams can automate incoming email ha
 
 ---
 
-## 🧠 Project Idea
+##  Project Idea
 
 Customer support teams often receive repetitive emails such as:
 
@@ -45,7 +45,7 @@ This project helps automate that workflow by analyzing emails and preparing supp
 
 ---
 
-## ⚙️ How It Works
+##  How It Works
 
 ### 1. User submits an email
 The user enters:
@@ -74,7 +74,7 @@ The support inbox dashboard allows users to:
 
 ---
 
-## 🛠️ Tech Stack
+##  Tech Stack
 
 - **Python**
 - **FastAPI**
@@ -86,7 +86,7 @@ The support inbox dashboard allows users to:
 
 ---
 
-## 📂 Project Structure
+##  Project Structure
 
 ```bash
 Customer Support Email Agent/
@@ -108,7 +108,7 @@ Customer Support Email Agent/
 
 ---
 
-## ▶️ Run Locally
+##  Run Locally
 
 ### 1. Clone the repository
 
@@ -144,7 +144,7 @@ http://127.0.0.1:8000/ui/test-email
 
 ---
 
-## 📊 Example Use Cases
+##  Example Use Cases
 
 - Refund request classification
 - Billing issue detection
@@ -154,7 +154,7 @@ http://127.0.0.1:8000/ui/test-email
 
 ---
 
-## 📌 Future Improvements
+##  Future Improvements
 
 - OpenAI / LLM integration
 - Gmail / Outlook email integration
@@ -166,8 +166,8 @@ http://127.0.0.1:8000/ui/test-email
 
 ---
 
-## 👨‍💻 Author
+##  Author
 
 **Lokesh Reddy**
 
-If you found this project useful, feel free to star ⭐ the repository.
+If you found this project useful, feel free to star  the repository.
