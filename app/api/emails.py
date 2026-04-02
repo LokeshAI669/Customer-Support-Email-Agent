@@ -1,8 +1,10 @@
 from fastapi import APIRouter, Depends, Form
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
 from sqlalchemy.orm import Session
 from io import StringIO
+from collections import Counter
 import csv
+import os
 
 from app.database import get_db
 from app import crud, schemas
@@ -24,6 +26,187 @@ def list_emails(db: Session = Depends(get_db)):
 def get_email(email_id: int, db: Session = Depends(get_db)):
     return crud.get_email(db, email_id)
 
+# ---------------- API: ANALYTICS ---------------- #
+
+@router.get("/api/analytics", tags=["Analytics"])
+def get_analytics(db: Session = Depends(get_db)):
+    emails = crud.get_emails(db)
+
+    if not emails:
+        return JSONResponse({
+            "total": 0,
+            "escalated": 0,
+            "avg_confidence": 0,
+            "by_category": {},
+            "by_priority": {},
+            "by_sentiment": {},
+            "sla_breakdown": {}
+        })
+
+    return JSONResponse({
+        "total": len(emails),
+        "escalated": sum(1 for e in emails if e.escalation == "Yes"),
+        "avg_confidence": round(
+            sum(e.confidence for e in emails) / len(emails), 1
+        ),
+        "by_category": dict(Counter(e.category for e in emails)),
+        "by_priority": dict(Counter(e.priority for e in emails)),
+        "by_sentiment": dict(Counter(e.sentiment for e in emails)),
+        "sla_breakdown": dict(Counter(e.sla for e in emails))
+    })
+
+# ---------------- UI: ANALYTICS ---------------- #
+
+@router.get("/ui/analytics", response_class=HTMLResponse, tags=["UI"])
+def analytics_page():
+    paths = [
+        "app/templates/analytics.html",
+        "templates/analytics.html",
+        os.path.join(os.path.dirname(__file__), "..", "templates", "analytics.html"),
+        os.path.join(os.path.dirname(__file__), "templates", "analytics.html"),
+    ]
+
+    for path in paths:
+        if os.path.exists(path):
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                    return HTMLResponse(content=f.read())
+            except Exception as e:
+                return HTMLResponse(
+                    content=f"<h1>Error loading analytics page</h1><pre>{str(e)}</pre>",
+                    status_code=500
+                )
+
+    # If file not found anywhere, return inline analytics page
+    html = """
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="UTF-8">
+        <title>SupportPilot Analytics</title>
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <style>
+            body { font-family: Arial; background:#f5f7fb; padding:40px; }
+            h1 { color:#1e3a5f; }
+            .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:30px; }
+            .stat { padding:20px; border-radius:14px; text-align:center; }
+            .stat h2 { font-size:2.5em; margin:0; }
+            .blue { background:#dbeafe; color:#1d4ed8; }
+            .red { background:#fee2e2; color:#b91c1c; }
+            .green { background:#dcfce7; color:#166534; }
+            .yellow { background:#fef3c7; color:#92400e; }
+            .charts { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+            .card { background:white; padding:24px; border-radius:16px;
+                    box-shadow:0 4px 12px rgba(0,0,0,.08); }
+            a { color:#2563eb; text-decoration:none; }
+        </style>
+    </head>
+    <body>
+        <h1>📊 SupportPilot Analytics</h1>
+        <p><a href="/ui/inbox">← Back to Inbox</a> | <a href="/ui/test-email">Submit Email</a></p>
+
+        <div class="stats">
+            <div class="stat blue">
+                <p>Total Tickets</p>
+                <h2 id="total">-</h2>
+            </div>
+            <div class="stat red">
+                <p>Escalated</p>
+                <h2 id="escalated">-</h2>
+            </div>
+            <div class="stat green">
+                <p>Avg Confidence</p>
+                <h2 id="confidence">-</h2>
+            </div>
+            <div class="stat yellow">
+                <p>Critical Tickets</p>
+                <h2 id="critical">-</h2>
+            </div>
+        </div>
+
+        <div class="charts">
+            <div class="card">
+                <h3>Tickets by Category</h3>
+                <canvas id="categoryChart"></canvas>
+            </div>
+            <div class="card">
+                <h3>Tickets by Priority</h3>
+                <canvas id="priorityChart"></canvas>
+            </div>
+            <div class="card">
+                <h3>Tickets by Sentiment</h3>
+                <canvas id="sentimentChart"></canvas>
+            </div>
+            <div class="card">
+                <h3>SLA Breakdown</h3>
+                <canvas id="slaChart"></canvas>
+            </div>
+        </div>
+
+        <script>
+            fetch('/api/analytics')
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('total').textContent = data.total;
+                    document.getElementById('escalated').textContent = data.escalated;
+                    document.getElementById('confidence').textContent = data.avg_confidence + '%';
+                    document.getElementById('critical').textContent = data.by_priority['Critical'] || 0;
+
+                    new Chart(document.getElementById('categoryChart'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: Object.keys(data.by_category),
+                            datasets: [{
+                                data: Object.values(data.by_category),
+                                backgroundColor: ['#3b82f6','#ef4444','#10b981','#f59e0b','#8b5cf6']
+                            }]
+                        }
+                    });
+
+                    new Chart(document.getElementById('priorityChart'), {
+                        type: 'bar',
+                        data: {
+                            labels: Object.keys(data.by_priority),
+                            datasets: [{
+                                label: 'Tickets',
+                                data: Object.values(data.by_priority),
+                                backgroundColor: ['#10b981','#f59e0b','#ef4444','#7f1d1d']
+                            }]
+                        }
+                    });
+
+                    new Chart(document.getElementById('sentimentChart'), {
+                        type: 'pie',
+                        data: {
+                            labels: Object.keys(data.by_sentiment),
+                            datasets: [{
+                                data: Object.values(data.by_sentiment),
+                                backgroundColor: ['#10b981','#94a3b8','#f59e0b','#ef4444']
+                            }]
+                        }
+                    });
+
+                    new Chart(document.getElementById('slaChart'), {
+                        type: 'bar',
+                        data: {
+                            labels: Object.keys(data.sla_breakdown),
+                            datasets: [{
+                                label: 'Tickets',
+                                data: Object.values(data.sla_breakdown),
+                                backgroundColor: '#3b82f6'
+                            }]
+                        }
+                    });
+                })
+                .catch(err => {
+                    document.body.innerHTML += `<p style="color:red;">Analytics load failed: ${err}</p>`;
+                });
+        </script>
+    </body>
+    </html>
+    """
+    return HTMLResponse(content=html)
+
 # ---------------- UI: TEST EMAIL ---------------- #
 
 @router.get("/ui/test-email", response_class=HTMLResponse, tags=["UI"])
@@ -32,6 +215,7 @@ def test_email_page():
     <!DOCTYPE html>
     <html>
     <head>
+        <meta charset="UTF-8">
         <title>Test Email</title>
         <style>
             body { font-family: Arial, sans-serif; background:#f5f7fb; padding:40px; }
@@ -57,7 +241,10 @@ def test_email_page():
 
                 <button type="submit">Submit Test Email</button>
             </form>
-            <p style="margin-top:16px;"><a href="/ui/inbox">Go to Inbox</a></p>
+            <p style="margin-top:16px;">
+                <a href="/ui/inbox">Go to Inbox</a> |
+                <a href="/ui/analytics">📊 Analytics</a>
+            </p>
         </div>
     </body>
     </html>
@@ -84,6 +271,7 @@ def submit_test_email(
         <!DOCTYPE html>
         <html>
         <head>
+            <meta charset="UTF-8">
             <title>Email Result</title>
             <style>
                 body {{ font-family: Arial, sans-serif; background:#f5f7fb; padding:40px; }}
@@ -93,6 +281,7 @@ def submit_test_email(
                 .high {{ background:#fee2e2; color:#b91c1c; }}
                 .medium {{ background:#fef3c7; color:#92400e; }}
                 .low {{ background:#dcfce7; color:#166534; }}
+                .critical {{ background:#7f1d1d; color:#fff; }}
                 .triaged {{ background:#dbeafe; color:#1d4ed8; }}
                 .yes {{ background:#fee2e2; color:#b91c1c; }}
                 .no {{ background:#dcfce7; color:#166534; }}
@@ -150,7 +339,8 @@ def submit_test_email(
 
             <p style="margin-top:24px;">
                 <a href="/ui/test-email">← Back to Test Email</a> |
-                <a href="/ui/inbox">Inbox</a>
+                <a href="/ui/inbox">Inbox</a> |
+                <a href="/ui/analytics">📊 Analytics</a>
             </p>
         </body>
         </html>
@@ -194,7 +384,9 @@ def inbox_page(
 
     rows = ""
     for email in filtered:
-        if email.priority == "High":
+        if email.priority == "Critical":
+            priority_class = "critical"
+        elif email.priority == "High":
             priority_class = "high"
         elif email.priority == "Medium":
             priority_class = "medium"
@@ -222,6 +414,7 @@ def inbox_page(
     <!DOCTYPE html>
     <html>
     <head>
+        <meta charset="UTF-8">
         <title>Inbox</title>
         <style>
             body {{ font-family: Arial, sans-serif; background:#f5f7fb; padding:40px; }}
@@ -238,6 +431,7 @@ def inbox_page(
             th, td {{ padding:12px; border-bottom:1px solid #eee; text-align:left; }}
             tr:hover {{ background:#f9fbff; }}
             .badge {{ display:inline-block; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:bold; }}
+            .critical {{ background:#7f1d1d; color:#fff; }}
             .high {{ background:#fee2e2; color:#b91c1c; }}
             .medium {{ background:#fef3c7; color:#92400e; }}
             .low {{ background:#dcfce7; color:#166534; }}
@@ -250,7 +444,11 @@ def inbox_page(
     <body>
         <div class="card">
             <h1>SupportPilot Inbox Dashboard</h1>
-            <p><a href="/ui/test-email">← Back to Test Email</a> | <a href="/ui/export-csv">Export CSV</a></p>
+            <p>
+                <a href="/ui/test-email">← Back to Test Email</a> |
+                <a href="/ui/export-csv">Export CSV</a> |
+                <a href="/ui/analytics">📊 Analytics</a>
+            </p>
 
             <div class="stats">
                 <div class="stat blue">Total Tickets<br><h2>{total}</h2></div>
@@ -266,29 +464,30 @@ def inbox_page(
                     <option value="New" {"selected" if status=="New" else ""}>New</option>
                     <option value="Triaged" {"selected" if status=="Triaged" else ""}>Triaged</option>
                 </select>
-
                 <select name="category">
                     <option value="">All Categories</option>
                     <option value="Billing" {"selected" if category=="Billing" else ""}>Billing</option>
-                    <option value="Technical Support" {"selected" if category=="Technical Support" else ""}>Technical Support</option>
-                    <option value="Account Access" {"selected" if category=="Account Access" else ""}>Account Access</option>
+                    <option value="Technical Issue" {"selected" if category=="Technical Issue" else ""}>Technical Issue</option>
+                    <option value="Bug Report" {"selected" if category=="Bug Report" else ""}>Bug Report</option>
+                    <option value="Feature Request" {"selected" if category=="Feature Request" else ""}>Feature Request</option>
                     <option value="General Inquiry" {"selected" if category=="General Inquiry" else ""}>General Inquiry</option>
                 </select>
-
                 <select name="priority">
                     <option value="">All Priority</option>
+                    <option value="Critical" {"selected" if priority=="Critical" else ""}>Critical</option>
                     <option value="High" {"selected" if priority=="High" else ""}>High</option>
                     <option value="Medium" {"selected" if priority=="Medium" else ""}>Medium</option>
                     <option value="Low" {"selected" if priority=="Low" else ""}>Low</option>
                 </select>
-
                 <button type="submit">Apply</button>
             </form>
 
             <table>
                 <thead>
                     <tr>
-                        <th>ID</th><th>From</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Confidence</th><th>SLA</th><th>Escalation</th><th>Received</th>
+                        <th>ID</th><th>From</th><th>Subject</th><th>Category</th>
+                        <th>Priority</th><th>Status</th><th>Confidence</th>
+                        <th>SLA</th><th>Escalation</th><th>Received</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -318,12 +517,14 @@ def email_detail_page(email_id: int, db: Session = Depends(get_db)):
     <!DOCTYPE html>
     <html>
     <head>
+        <meta charset="UTF-8">
         <title>Email Detail</title>
         <style>
             body {{ font-family: Arial, sans-serif; background:#f5f7fb; padding:40px; }}
             .wrap {{ max-width:1200px; margin:auto; display:grid; grid-template-columns:1fr 1fr; gap:24px; }}
             .card {{ background:white; padding:24px; border-radius:16px; box-shadow:0 8px 24px rgba(0,0,0,.08); }}
             .badge {{ display:inline-block; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:bold; }}
+            .critical {{ background:#7f1d1d; color:#fff; }}
             .high {{ background:#fee2e2; color:#b91c1c; }}
             .medium {{ background:#fef3c7; color:#92400e; }}
             .low {{ background:#dcfce7; color:#166534; }}
@@ -383,7 +584,8 @@ def email_detail_page(email_id: int, db: Session = Depends(get_db)):
         </div>
 
         <p style="margin-top:24px;">
-            <a href="/ui/inbox">← Back to Inbox</a>
+            <a href="/ui/inbox">← Back to Inbox</a> |
+            <a href="/ui/analytics">📊 Analytics</a>
         </p>
     </body>
     </html>
