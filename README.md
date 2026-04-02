@@ -1,25 +1,29 @@
 # AI-Powered Customer Support Email Agent
 
-An AI-style customer support email automation system built using **FastAPI**, **SQLite**, **SQLAlchemy**, and **Python**.
+An AI-powered customer support email triage system built using **FastAPI**, **SQLite**, **SQLAlchemy**, **Python**, and **Anthropic Claude AI**.
 
-This project simulates how customer support teams can automate incoming email handling by classifying issues, assigning priority, generating reply drafts, and managing everything in an inbox dashboard.
+This project simulates how customer support teams can automate incoming email handling by classifying customer issues, assigning priority, estimating SLA, generating reply drafts, and managing everything through an inbox and analytics dashboard.
 
 ---
 
-##  Features
+## Features
 
 - Submit mock customer support emails
 - Automatic email classification
+  - Technical Issue
+  - Bug Report
   - Billing
-  - Technical Support
-  - Account Access
+  - Feature Request
   - General Inquiry
 - Priority detection
-  - High / Medium / Low
+  - Critical / High / Medium / Low
 - Sentiment tagging
-  - Positive / Neutral / Negative
-- AI-style reply draft generation
+  - Positive / Neutral / Negative / Frustrated
+- Escalation detection
+- SLA assignment
+- AI-generated reply draft
 - Suggested canned replies
+- Suggested support actions
 - Confidence score
 - Knowledge-base context
 - Inbox dashboard
@@ -27,11 +31,12 @@ This project simulates how customer support teams can automate incoming email ha
 - Status badges
 - Email detail view
 - Agent action timeline
+- Analytics dashboard
 - CSV export
 
 ---
 
-##  Project Idea
+## Project Idea
 
 Customer support teams often receive repetitive emails such as:
 
@@ -39,13 +44,15 @@ Customer support teams often receive repetitive emails such as:
 - billing complaints
 - login issues
 - technical errors
+- bug reports
+- feature requests
 - general inquiries
 
-This project helps automate that workflow by analyzing emails and preparing support responses automatically.
+This project helps automate that workflow by analyzing incoming emails and preparing support responses automatically.
 
 ---
 
-##  How It Works
+## How It Works
 
 ### 1. User submits an email
 The user enters:
@@ -58,8 +65,11 @@ The system automatically:
 - identifies the issue category
 - assigns priority
 - detects sentiment
+- decides escalation
+- assigns SLA
 - generates a reply draft
 - creates suggested replies
+- generates support actions
 - calculates a confidence score
 
 ### 3. Email is stored in database
@@ -71,31 +81,35 @@ The support inbox dashboard allows users to:
 - filter by category / priority / status
 - view detailed analysis
 - export data to CSV
+- track analytics visually
 
 ---
 
-##  Tech Stack
+## Tech Stack
 
 - **Python**
 - **FastAPI**
 - **SQLite**
 - **SQLAlchemy**
 - **Pydantic**
-- **HTML / CSS**
-- **Rule-Based NLP Logic**
+- **Anthropic Claude API**
+- **HTML / CSS / JavaScript**
+- **Chart.js**
+- **Rule-Based + AI Hybrid Classification**
 
 ---
 
-##  Project Structure
+## Project Structure
 
 ```bash
-Customer Support Email Agent/
+Customer-Support-Email-Agent/
 │
 ├── app/
 │   ├── api/
 │   │   └── emails.py
 │   ├── services/
 │   │   └── email_service.py
+│   ├── templates/
 │   ├── database.py
 │   ├── models.py
 │   ├── schemas.py
@@ -103,40 +117,59 @@ Customer Support Email Agent/
 │
 ├── run.py
 ├── requirements.txt
+├── .env
+├── .gitignore
 └── README.md
 ```
 
 ---
 
-##  Run Locally
+## Run Locally
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/your-username/your-repo-name.git
-cd your-repo-name
+git clone https://github.com/LokeshAI669/Customer-Support-Email-Agent.git
+cd Customer-Support-Email-Agent
 ```
 
-### 2. Create environment
+### 2. Create virtual environment
 
 ```bash
-conda create -n emailagent python=3.11 -y
-conda activate emailagent
+python -m venv venv
 ```
 
-### 3. Install dependencies
+### 3. Activate virtual environment
+
+#### Windows
+```bash
+venv\Scripts\activate
+```
+
+#### Mac / Linux
+```bash
+source venv/bin/activate
+```
+
+### 4. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 4. Run the app
+### 5. Create `.env` file
+
+```env
+ANTHROPIC_API_KEY=your_api_key_here
+```
+
+### 6. Run the app
 
 ```bash
 python run.py
 ```
 
-### 5. Open in browser
+### 7. Open in browser
 
 ```bash
 http://127.0.0.1:8000/ui/test-email
@@ -144,30 +177,36 @@ http://127.0.0.1:8000/ui/test-email
 
 ---
 
-##  Example Use Cases
+## Main Routes
 
-- Refund request classification
-- Billing issue detection
-- Login issue support automation
-- Technical issue triage
-- General inquiry handling
+### UI Routes
+- `/ui/test-email`
+- `/ui/inbox`
+- `/ui/analytics`
+- `/ui/email/{id}`
+- `/ui/export-csv`
+
+### API Routes
+- `/api/emails/test`
+- `/api/emails`
+- `/api/emails/{email_id}`
+- `/api/analytics`
 
 ---
 
-##  Future Improvements
+## Future Improvements
 
-- OpenAI / LLM integration
-- Gmail / Outlook email integration
+- Gmail / Outlook integration
+- Real-time email fetching
 - Admin login system
-- Real-time analytics dashboard
-- Auto email sending
-- Role-based support access
-- Better UI/UX
+- Ticket assignment
+- Multi-user workflow
+- Deployment (Render / Railway / AWS)
 
 ---
 
-##  Author
+## Author
 
 **Lokesh Reddy**
 
-If you found this project useful, feel free to star  the repository.
+GitHub: https://github.com/LokeshAI669
